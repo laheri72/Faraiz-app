@@ -11,3 +11,11 @@
 ## 2026-09-08 - Generator expressions vs for loops in hot paths
 **Learning:** Generator expressions like `any(...)` initialized multiple times inside a hot loop (like `_get_fact_value` called by `evaluate_rule`) create significant generator object initialization overhead. Replacing them with simple `for` loops and early returns is notably faster in Python.
 **Action:** Replaced `any()` generator checks with a dedicated `_check_any_exists` method using a simple loop.
+
+## 2026-09-17 - Pydantic v2 Mutable Defaults Overhead
+**Learning:** In Pydantic v2, defining fields with mutable defaults (e.g., `[]`, `{}`) forces the framework to run an expensive `copy.deepcopy()` internally on every model instantiation to prevent shared-state side effects. Profiling the inference engine's `CaseState` allocation revealed this single issue was dominating initialization time.
+**Action:** Replaced all empty lists, dicts, and sets in Pydantic models with `Field(default_factory=list)`, `Field(default_factory=dict)`, etc.
+
+## 2026-09-17 - O(N) Array Scanning in Hot Generation Loops
+**Learning:** Creating list comprehensions that linearly scan large static lists (like `KNOWLEDGE_BASE`) for matching string IDs inside hot resolution loops (e.g., retrieving `arabic_text` per rule, per heir) introduces hidden O(N) complexity per iteration.
+**Action:** Replaced the linear scan `[rule.arabic_text for rule in KNOWLEDGE_BASE if rule.id == rid]` with an O(1) hash map lookup against the pre-existing, module-level `RULE_MAP` (`[RULE_MAP[rid].arabic_text for rid in rules]`), reducing execution time.
